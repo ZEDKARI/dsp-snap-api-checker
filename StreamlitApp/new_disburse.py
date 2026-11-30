@@ -267,7 +267,7 @@ def disburse_check_summary(df, case, partner_id, partner_key, scripts):
     elif case['type'] == 'negative':
         info_color = 'red'
 
-    st.toggle('Req and Res', key=f'req_res_log_{case['case']}')
+    st.toggle(':yellow[Show Req and Res]', key=f'req_res_log_{case['case']}')
     with st.container(horizontal=True):
         st.table(
             {
@@ -340,233 +340,235 @@ def disburse_check_summary(df, case, partner_id, partner_key, scripts):
     url = re.search(r"https?://\S+", req_temp)
     if url:
         st.write(f':green-background[:green[URL Endpoint : {url.group(0)}]]')
-    else:
-        st.write(':red-background[:red[URL Not Found!]]')
-    url = url.group(0)
-    endpoint = url.split("/")[-1]
-    if df['Service'] == 'Any Service':
-        if endpoint == 'balance-inquiry':
+        url = url.group(0)
+        endpoint = url.split("/")[-1]
+        if df['Service'] == 'Any Service':
+            if endpoint == 'balance-inquiry':
+                req_body_lib = req_body_balance_inq_lib
+                res_body_lib = res_balance_inq_lib
+            elif endpoint == 'b2b':
+                req_body_lib = req_body_acc_token_lib
+                res_body_lib = res_acc_token_lib
+            elif endpoint == 'account-inquiry-external':
+                req_body_lib = req_body_account_inq_lib
+                res_body_lib = res_account_inq_lib
+            elif endpoint == 'transfer-interbank':
+                req_body_lib = req_body_trf_inter_lib
+                res_body_lib = res_trf_inter_lib
+            elif endpoint == 'status':
+                req_body_lib = req_body_trf_status_lib
+                res_body_lib = res_trf_status_lib
+            # elif endpoint == 'notify':
+            #     req_body_lib = req_body_
+            #     res_body_lib = res_trf_status_lib
+
+        elif df['Service'] == 'Balance Inquiry':
             req_body_lib = req_body_balance_inq_lib
             res_body_lib = res_balance_inq_lib
-        elif endpoint == 'b2b':
-            req_body_lib = req_body_acc_token_lib
-            res_body_lib = res_acc_token_lib
-        elif endpoint == 'account-inquiry-external':
+        elif df['Service'] == 'Eksternal Account Inquiry':
             req_body_lib = req_body_account_inq_lib
             res_body_lib = res_account_inq_lib
-        elif endpoint == 'transfer-interbank':
+        elif df['Service'] == 'Interbank Trigger Transfer':
             req_body_lib = req_body_trf_inter_lib
             res_body_lib = res_trf_inter_lib
-        elif endpoint == 'status':
+        elif df['Service'] == 'Transaction Status Inquiry':
             req_body_lib = req_body_trf_status_lib
             res_body_lib = res_trf_status_lib
-        # elif endpoint == 'notify':
-        #     req_body_lib = req_body_
-        #     res_body_lib = res_trf_status_lib
 
-    elif df['Service'] == 'Balance Inquiry':
-        req_body_lib = req_body_balance_inq_lib
-        res_body_lib = res_balance_inq_lib
-    elif df['Service'] == 'Eksternal Account Inquiry':
-        req_body_lib = req_body_account_inq_lib
-        res_body_lib = res_account_inq_lib
-    elif df['Service'] == 'Interbank Trigger Transfer':
-        req_body_lib = req_body_trf_inter_lib
-        res_body_lib = res_trf_inter_lib
-    elif df['Service'] == 'Transaction Status Inquiry':
-        req_body_lib = req_body_trf_status_lib
-        res_body_lib = res_trf_status_lib
-
-    tb_header = []
-    is_true = True
-    for header in req_header_lib:
+        tb_header = []
         is_true = True
-        match = re.search(rf"{header}\s*+([^,\n]+)", req_temp, re.IGNORECASE)
+        for header in req_header_lib:
+            is_true = True
+            match = re.search(rf"{header}\s*+([^,\n]+)", req_temp, re.IGNORECASE)
 
-        if match:
-            token = match.group(1)
-            if header == 'Authorization:':
-                val = token
-                if not token.startswith("Bearer "):
-                    is_true = False
-            elif header == 'X-TIMESTAMP:':
-                val = is_valid_timestamp(token)
-                if val == 'FORMAT INVALID!':
+            if match:
+                token = match.group(1)
+                if header == 'Authorization:':
                     val = token
-                    is_true = False
-            elif header == 'X-PARTNER-ID:':
-                if token != partner_id:
-                    val = f'INVALID PARTNER ({token})'
-                    is_true = False
+                    if not token.startswith("Bearer "):
+                        is_true = False
+                elif header == 'X-TIMESTAMP:':
+                    val = is_valid_timestamp(token)
+                    if val == 'FORMAT INVALID!':
+                        val = token
+                        is_true = False
+                elif header == 'X-PARTNER-ID:':
+                    if token != partner_id:
+                        val = f'INVALID PARTNER ({token})'
+                        is_true = False
+                    else:
+                        val = token
+                elif header in ['CHANNEL-ID:', 'X-EXTERNAL-ID:', 'X-SIGNATURE:']:
+                    val = token
+                elif header == 'Content-Type:':
+                    if token.lower() == 'application/json':
+                        val = token
+                    else:
+                        val = 'INVALID FORMAT!'
+                        is_true = False
                 else:
-                    val = token
-            elif header in ['CHANNEL-ID:', 'X-EXTERNAL-ID:', 'X-SIGNATURE:']:
-                val = token
-            elif header == 'Content-Type:':
-                if token.lower() == 'application/json':
-                    val = token
+                    val = 'Value Not Found!'
+
+                if is_true:
+                # st.code(f'✅ {header} {val}')
+                    tb_header.append({
+                        'Header' : header,
+                        'Value' : val,
+                        'Check' : '✅'
+                    })
                 else:
-                    val = 'INVALID FORMAT!'
-                    is_true = False
+                    tb_header.append({
+                        'Header' : header,
+                        'Value' : val,
+                        'Check' : '❌ Invalid Value'
+                    })
+
             else:
-                val = 'Value Not Found!'
-
-            if is_true:
-            # st.code(f'✅ {header} {val}')
+                # st.code(f"❌ {header} Not Found!")
                 tb_header.append({
                     'Header' : header,
-                    'Value' : val,
-                    'Check' : '✅'
-                })
-            else:
-                tb_header.append({
-                    'Header' : header,
-                    'Value' : val,
-                    'Check' : '❌ Invalid Value'
-                })
-
-        else:
-            # st.code(f"❌ {header} Not Found!")
-            tb_header.append({
-                'Header' : header,
-                'Value' : '--',
-                'Check' : '❌ Not Found'
-            })
-            header_false.append([header])
-
-    tb_body_req = []
-    is_true = True
-    for body in req_body_lib:
-        indent = int(body[:1])
-        body = str(body[1:])
-        match = re.search(rf"{body}\s*+([^,\n]+)", req_temp)
-        if match:
-            token = match.group(1)
-            if body in ['additionalInfo:', 'amount:', 'senderInfo:']:
-                tb_body_req.append({
-                    'Body' : (indent*'\t\t\t\t\t\t') + body,
                     'Value' : '--',
-                    'Check' : '✅'
+                    'Check' : '❌ Not Found'
                 })
-            elif body == 'dspsign:':
-                if token == 'Bearer ' + generate_jwt({"clientId": partner_id}, partner_key):
+                header_false.append([header])
+
+        tb_body_req = []
+        is_true = True
+        for body in req_body_lib:
+            indent = int(body[:1])
+            body = str(body[1:])
+            match = re.search(rf"{body}\s*+([^,\n]+)", req_temp)
+            if match:
+                token = match.group(1)
+                if body in ['additionalInfo:', 'amount:', 'senderInfo:']:
+                    tb_body_req.append({
+                        'Body' : (indent*'\t\t\t\t\t\t') + body,
+                        'Value' : '--',
+                        'Check' : '✅'
+                    })
+                elif body == 'dspsign:':
+                    if token == 'Bearer ' + generate_jwt({"clientId": partner_id}, partner_key):
+                        tb_body_req.append({
+                            'Body' : (indent*'\t\t\t\t\t\t') + body,
+                            'Value' : token,
+                            'Check' : '✅'
+                        })
+                    else:
+                        tb_body_req.append({
+                            'Body' : (indent*'\t\t\t\t\t\t') + body,
+                            'Value' : token,
+                            'Check' : '❌ Invalid Value'
+                        })
+                elif body == 'transferService:':
+                    if st.session_state.is_bifast:
+                        if token == 'BI FAST':
+                            tb_body_req.append({
+                                'Body' : (indent*'\t\t\t\t\t\t') + body,
+                                'Value' : token,
+                                'Check' : '✅'
+                            })
+                        else:
+                            tb_body_req.append({
+                                'Body' : (indent*'\t\t\t\t\t\t') + body,
+                                'Value' : token,
+                                'Check' : '❌ Invalid Value'
+                            })
+                    else:
+                        if token == 'REALTIME ONLINE':
+                            tb_body_req.append({
+                                'Body' : (indent*'\t\t\t\t\t\t') + body,
+                                'Value' : token,
+                                'Check' : '✅'
+                            })
+                        else:
+                            tb_body_req.append({
+                                'Body' : (indent*'\t\t\t\t\t\t') + body,
+                                'Value' : token,
+                                'Check' : '❌ Invalid Value'
+                            })
+                else:
                     tb_body_req.append({
                         'Body' : (indent*'\t\t\t\t\t\t') + body,
                         'Value' : token,
                         'Check' : '✅'
                     })
-                else:
-                    tb_body_req.append({
-                        'Body' : (indent*'\t\t\t\t\t\t') + body,
-                        'Value' : token,
-                        'Check' : '❌ Invalid Value'
-                    })
-            elif body == 'transferService:':
-                if st.session_state.is_bifast:
-                    if token == 'BI FAST':
-                        tb_body_req.append({
-                            'Body' : (indent*'\t\t\t\t\t\t') + body,
-                            'Value' : token,
-                            'Check' : '✅'
-                        })
-                    else:
-                        tb_body_req.append({
-                            'Body' : (indent*'\t\t\t\t\t\t') + body,
-                            'Value' : token,
-                            'Check' : '❌ Invalid Value'
-                        })
-                else:
-                    if token == 'REALTIME ONLINE':
-                        tb_body_req.append({
-                            'Body' : (indent*'\t\t\t\t\t\t') + body,
-                            'Value' : token,
-                            'Check' : '✅'
-                        })
-                    else:
-                        tb_body_req.append({
-                            'Body' : (indent*'\t\t\t\t\t\t') + body,
-                            'Value' : token,
-                            'Check' : '❌ Invalid Value'
-                        })
             else:
                 tb_body_req.append({
                     'Body' : (indent*'\t\t\t\t\t\t') + body,
-                    'Value' : token,
-                    'Check' : '✅'
+                    'Value' : '--',
+                    'Check' : '❌ Not Found'
                 })
-        else:
-            tb_body_req.append({
-                'Body' : (indent*'\t\t\t\t\t\t') + body,
-                'Value' : '--',
-                'Check' : '❌ Not Found'
-            })
-    
-    res_temp = res_val
-    res_temp = res_temp.replace('"','')
-    res_temp = res_temp.replace('{','')
-    res_temp = res_temp.replace('}','')
-    res_temp = res_temp.replace('[','')
-    res_temp = res_temp.replace(']','')
-    res_temp = res_temp.replace('\\','')
+        
+        res_temp = res_val
+        res_temp = res_temp.replace('"','')
+        res_temp = res_temp.replace('{','')
+        res_temp = res_temp.replace('}','')
+        res_temp = res_temp.replace('[','')
+        res_temp = res_temp.replace(']','')
+        res_temp = res_temp.replace('\\','')
 
-    tb_body_res = []
-    is_true = True
-    if 'xx' not in case['code']:
-        rc = rf"\b{case['code']}\b"
-    else:
-        rc = rf"\b{case['code'][:3]}\d{{2}}{case['code'][5:]}\b"
-    for body in res_body_lib:
-        indent = int(body[:1])
-        body = str(body[1:])
+        tb_body_res = []
         is_true = True
-        match = re.search(rf"{body}\s*+([^,\n]+)", res_temp)
-
-        if match:
-            token = match.group(1)
-            if body == 'responseCode:':
-                if re.search(rc, token):
-                    val = token
-                else:
-                    val = token
-                    is_true = False
-            elif body == 'responseMessage:':
-                if all(k.lower() in token.lower() for k in case['message']):
-                    val = token
-                else:
-                    val = token
-                    is_true = False
-            elif body in ['additionalInfo:', 'accountInfos:', 'availableBalance:']:
-                val = '--'
-            else:
-                val = token
-
-            if is_true:
-                tb_body_res.append({
-                    'Body' : (indent*'\t\t\t\t\t\t') + body,
-                    'Value' : val,
-                    'Check' : '✅'
-                })
-            else:
-                tb_body_res.append({
-                    'Body' : (indent*'\t\t\t\t\t\t') + body,
-                    'Value' : val,
-                    'Check' : '❌ Invalid Value'
-                })
+        if 'xx' not in case['code']:
+            rc = rf"\b{case['code']}\b"
         else:
-            tb_body_res.append({
-                'Body' : (indent*'\t\t\t\t\t\t') + body,
-                'Value' : '--',
-                'Check' : '❌ Not Found'
-            })
+            rc = rf"\b{case['code'][:3]}\d{{2}}{case['code'][5:]}\b"
+        for body in res_body_lib:
+            indent = int(body[:1])
+            body = str(body[1:])
+            is_true = True
+            match = re.search(rf"{body}\s*+([^,\n]+)", res_temp)
+
+            if match:
+                token = match.group(1)
+                if body == 'responseCode:':
+                    if re.search(rc, token):
+                        val = token
+                    else:
+                        val = token
+                        is_true = False
+                elif body == 'responseMessage:':
+                    if all(k.lower() in token.lower() for k in case['message']):
+                        val = token
+                    else:
+                        val = token
+                        is_true = False
+                elif body in ['additionalInfo:', 'accountInfos:', 'availableBalance:']:
+                    val = '--'
+                else:
+                    val = token
+
+                if is_true:
+                    tb_body_res.append({
+                        'Body' : (indent*'\t\t\t\t\t\t') + body,
+                        'Value' : val,
+                        'Check' : '✅'
+                    })
+                else:
+                    tb_body_res.append({
+                        'Body' : (indent*'\t\t\t\t\t\t') + body,
+                        'Value' : val,
+                        'Check' : '❌ Invalid Value'
+                    })
+            else:
+                tb_body_res.append({
+                    'Body' : (indent*'\t\t\t\t\t\t') + body,
+                    'Value' : '--',
+                    'Check' : '❌ Not Found'
+                })
 
 
-    with st.container(horizontal=True):
-        with st.container():
-            st.dataframe(tb_header)
-            st.dataframe(tb_body_req)
-        with st.container():
-            st.dataframe(tb_body_res)
-    st.divider()
+        with st.container(horizontal=True):
+            with st.container():
+                st.dataframe(tb_header)
+                st.dataframe(tb_body_req)
+            with st.container():
+                st.dataframe(tb_body_res)
+        st.divider()
+    else:
+        st.error('URL Not Found!')
+        st.divider()
+    
 
 def disburse_check_detailed(df, case):
     if case['type'] == 'positive':
@@ -585,6 +587,15 @@ def disburse_check_detailed(df, case):
         border="horizontal",
         width="content",
     )
+
+def bifast_btn():
+    if state.is_bifast:
+        state.is_bifast = False
+        state.is_bifast_btn = 'secondary'
+    else:
+        state.is_bifast = True
+        state.is_bifast_btn = 'primary'
+
 def new_disburse():
     if 'check' not in state:
         state.check = False
@@ -592,14 +603,22 @@ def new_disburse():
         state.balance_flag = []
     if 'transfer_flag' not in state:
         state.transfer_flag = []
+    if 'is_bifast' not in state:
+        state.is_bifast = False
+    if 'is_bifast_btn' not in state:
+        state.is_bifast_btn = 'secondary'
 
     st.title('NEW DISBURSE')
 
     if st.button('← Back', width='stretch'):
         state.page = 'home'
+        state.is_bifast_btn = 'secondary'
+        state.check = False
+        state.balance_flag = []
+        state.transfer_flag = []
         st.rerun()
 
-    st.toggle('BI FAST?', key='is_bifast')
+    st.button('BI FAST?', width='stretch', on_click=bifast_btn, type=state.is_bifast_btn)
     with st.container(horizontal=True):
         partner_id = st.text_input('Partner ID')
         partner_key = st.text_input('Partner Key')
