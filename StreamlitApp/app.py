@@ -1,11 +1,13 @@
 import streamlit as st
 from api import api
-from disbursement import disbursement
+# from disbursement import disbursement
 from jwt_count import jwt_token
 from new_disburse import new_disburse
 
-if 'page' not in st.session_state:
-    st.session_state.page = 'home'
+state = st.session_state
+
+if 'page' not in state:
+    state.page = 'home'
 
 st.set_page_config(
     layout='wide',
@@ -13,35 +15,35 @@ st.set_page_config(
     page_icon="🔥",  # emoji
 )
 
-if st.session_state.page == 'home':
+if state.page == 'home':
     st.title('HOME')    
 
     if st.button('API', width='stretch'):
-        st.session_state.page = 'api'
+        state.page = 'api'
         st.rerun()
     
     if st.button('Disbursement', width='stretch'):
-        st.session_state.page = 'disbursement'
+        state.page = 'disbursement'
         st.rerun()
 
     if st.button('JWT Count', width='stretch'):
-        st.session_state.page = 'jwt_count'
+        state.page = 'jwt_count'
         st.rerun()
 
     if st.button('Experimental', width='stretch'):
-        st.session_state.page = 'experimental'
+        state.page = 'experimental'
         st.rerun()
 
 
-if st.session_state.page == 'api':
+if state.page == 'api':
     api()
     
-elif st.session_state.page == 'disbursement':
-    disbursement()
+elif state.page == 'disbursement':
+    new_disburse()
 
-elif st.session_state.page == 'jwt_count':
+elif state.page == 'jwt_count':
     jwt_token()
     
-elif st.session_state.page == 'experimental':
-    new_disburse()
+# elif state.page == 'experimental':
+#     new_disburse()
     
