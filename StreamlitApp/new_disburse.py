@@ -589,9 +589,9 @@ def new_disburse():
     if 'check' not in state:
         state.check = False
     if 'balance_flag' not in state:
-        state.balance_flag = False
+        state.balance_flag = []
     if 'transfer_flag' not in state:
-        state.transfer_flag = False
+        state.transfer_flag = []
 
     st.title('NEW DISBURSE')
 
@@ -606,36 +606,39 @@ def new_disburse():
     excel_file = st.file_uploader("Upload an Excel file", type=["xlsx"])
     if st.button('Check', width='stretch'):
         state.check = True
-    wb = load_workbook(excel_file)          # buka workbook
-    ws = wb["Balance Services"]
-    balance_cell = [['G10', 'H10'], ['G11', 'H11'], ['G12', 'H12'], ['G13', 'H13'], ['G14', 'H14'], ['G15', 'H15']]
-    for index in range(len(state.balance_flag)):
-        val = state.balance_flag[index]
-        cell = balance_cell[index]
 
-        ws[cell[0]] = val['flag']
-        ws[cell[1]] = val['reason']
+    if st.button('Export', width='stretch'):
+        wb = load_workbook(excel_file)          # buka workbook
+        ws = wb["Balance Services"]
+        balance_cell = [['G10', 'H10'], ['G11', 'H11'], ['G12', 'H12'], ['G13', 'H13'], ['G14', 'H14'], ['G15', 'H15']]
+        for index in range(len(state.balance_flag)):
+            val = state.balance_flag[index]
+            cell = balance_cell[index]
 
-    ws = wb["Interbank Transfer"]
-    transfer_cell = [['G10', 'H10'], ['G11', 'H11'], ['G12', 'H12'], ['G13', 'H13'], ['G14', 'H14'], ['G16', 'H16'], ['G19', 'H19'], ['G20', 'H20'], ['G21', 'H21'], ['G22', 'H22']]
-    for index in range(len(state.transfer_flag)):
-        val = state.transfer_flag[index]
-        cell = transfer_cell[index]
+            ws[cell[0]] = val['flag']
+            ws[cell[1]] = val['reason']
 
-        ws[cell[0]] = val['flag']
-        ws[cell[1]] = val['reason']
+        ws = wb["Interbank Transfer"]
+        transfer_cell = [['G10', 'H10'], ['G11', 'H11'], ['G12', 'H12'], ['G13', 'H13'], ['G14', 'H14'], ['G16', 'H16'], ['G19', 'H19'], ['G20', 'H20'], ['G21', 'H21'], ['G22', 'H22']]
+        for index in range(len(state.transfer_flag)):
+            val = state.transfer_flag[index]
+            cell = transfer_cell[index]
 
-    output = BytesIO()
-    wb.save(output)
-    output.seek(0)
+            ws[cell[0]] = val['flag']
+            ws[cell[1]] = val['reason']
 
-    st.download_button(
-        "Download hasil",
-        data=output,
-        file_name="hasil.xlsx",
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        width='stretch'
-    )
+        output = BytesIO()
+        wb.save(output)
+        output.seek(0)
+
+        st.download_button(
+            "Download hasil",
+            data=output,
+            file_name="hasil.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            width='stretch',
+            type='primary'
+        )
 
     if st.button('Refresh', width='stretch'):
         st.rerun()
