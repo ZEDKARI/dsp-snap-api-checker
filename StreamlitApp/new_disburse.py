@@ -644,28 +644,31 @@ def new_disburse():
         st.rerun()
     
     if state.check and excel_file:
-        state.balance_flag = []
-        state.transfer_flag = []
-        
-        balance_df = pd.read_excel(excel_file, sheet_name='Balance Services', header=8)  # reads the first sheet
-        transfer_df = pd.read_excel(excel_file, sheet_name='Interbank Transfer', header=8)  # reads the first sheet
+        if partner_id != '' and partner_key != '':
+            state.balance_flag = []
+            state.transfer_flag = []
+            
+            balance_df = pd.read_excel(excel_file, sheet_name='Balance Services', header=8)  # reads the first sheet
+            transfer_df = pd.read_excel(excel_file, sheet_name='Interbank Transfer', header=8)  # reads the first sheet
 
-        balance_df = balance_df[:6]
-        transfer_df = pd.concat([
-            transfer_df.iloc[0:5],    # baris 1-3
-            transfer_df.iloc[6:7],    # baris 5-6
-            transfer_df.iloc[9:13],   # baris 9-12
-        ]).reset_index(drop=True)
+            balance_df = balance_df[:6]
+            transfer_df = pd.concat([
+                transfer_df.iloc[0:5],    # baris 1-3
+                transfer_df.iloc[6:7],    # baris 5-6
+                transfer_df.iloc[9:13],   # baris 9-12
+            ]).reset_index(drop=True)
 
-        
-        balance_tab, transfer_tab = st.tabs(['Balance Services', 'Interbank Transfer'])
+            
+            balance_tab, transfer_tab = st.tabs(['Balance Services', 'Interbank Transfer'])
 
-        with balance_tab:
-            st.header('Balance Services')
-            for index, row in balance_df.iterrows():
-                disburse_check_summary(row, expected_balance[index], partner_id, partner_key, 'balance')
+            with balance_tab:
+                st.header('Balance Services')
+                for index, row in balance_df.iterrows():
+                    disburse_check_summary(row, expected_balance[index], partner_id, partner_key, 'balance')
 
-        with transfer_tab:
-            st.header('Interbank Transfer')
-            for index, row in transfer_df.iterrows():
-                disburse_check_summary(row, expected_transfer[index], partner_id, partner_key, 'transfer')
+            with transfer_tab:
+                st.header('Interbank Transfer')
+                for index, row in transfer_df.iterrows():
+                    disburse_check_summary(row, expected_transfer[index], partner_id, partner_key, 'transfer')
+        else:
+            st.warning('Partner Key or Partner ID is not set')
