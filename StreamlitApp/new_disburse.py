@@ -2,6 +2,11 @@ import streamlit as st
 import pandas as pd
 import re
 from datetime import datetime
+from jwt_count import generate_jwt
+from openpyxl import load_workbook
+from io import BytesIO
+
+state = st.session_state
 
 req_header_lib = [
     'Authorization:', 
@@ -14,115 +19,115 @@ req_header_lib = [
 ]
 
 req_body_acc_token_lib = [
-    'grant_type:', 
-    'additionalInfo:',
-    'clientSecret:'
+    '0grant_type:', 
+    '0additionalInfo:',
+    '1clientSecret:'
 ]
 
 req_body_account_inq_lib = [
-    'partnerReferenceNo:', 
-    'beneficiaryBankCode:', 
-    'beneficiaryAccountNo:', 
-    'additionalInfo:', 
-    'transferService:', 
-    'amount:', 
-    'value:', 
-    'currency:', 
-    'dspsign:'
+    '0partnerReferenceNo:', 
+    '0beneficiaryBankCode:', 
+    '0beneficiaryAccountNo:', 
+    '0additionalInfo:', 
+    '1transferService:', 
+    '1amount:', 
+    '2value:', 
+    '2currency:', 
+    '1dspsign:'
 ]
 
 req_body_trf_inter_lib = [
-    'partnerReferenceNo:', 
-    'sourceAccountNo:', 
-    'beneficiaryBankCode:', 
-    'beneficiaryAccountNo:', 
-    'beneficiaryAccountName:', 
-    'transactionDate:', 
-    'amount:', 
-    'value:', 
-    'currency:',
-    'additionalInfo:',
-    'msgId:',
-    'disbDescription:',
-    'disbCategory:',
-    'senderInfo:',
-    'name:',
-    'accountType:',
-    'accountInstId:',
-    'country:',
-    'city:',
-    'identificationType:',
-    'identificationNumber:',
-    'dspsign:'
+    '0partnerReferenceNo:', 
+    '0sourceAccountNo:', 
+    '0beneficiaryBankCode:', 
+    '0beneficiaryAccountNo:', 
+    '0beneficiaryAccountName:', 
+    '0transactionDate:', 
+    '0amount:', 
+    '1value:', 
+    '1currency:',
+    '0additionalInfo:',
+    '1msgId:',
+    '1disbDescription:',
+    '1disbCategory:',
+    '1senderInfo:',
+    '2name:',
+    '2accountType:',
+    '2accountInstId:',
+    '2country:',
+    '2city:',
+    '2identificationType:',
+    '2identificationNumber:',
+    '1dspsign:'
 ]
 
 req_body_trf_status_lib = [
-    'originalPartnerReferenceNo:',
-    'serviceCode:',
-    'additionalInfo:',
-    'msgId:',
-    'dspsign:'
+    '0originalPartnerReferenceNo:',
+    '0serviceCode:',
+    '0additionalInfo:',
+    '1msgId:',
+    '1dspsign:'
 ]
 
 req_body_balance_inq_lib = [
-    'accountNo:',
-    'additionalInfo:',
-    'dspsign:'
+    '0accountNo:',
+    '0additionalInfo:',
+    '1dspsign:'
 ]
 
 res_acc_token_lib = [
-    'accessToken:',
-    'tokenType:',
-    'expiresIn:',
-    'responseCode:',
-    'responseMessage:'
+    '0accessToken:',
+    '0tokenType:',
+    '0expiresIn:',
+    '0responseCode:',
+    '0responseMessage:'
 ]
 
 res_account_inq_lib = [
-    'responseCode:',
-    'responseMessage:',
-    'beneficiaryAccountName:',
-    'beneficiaryAccountNo:',
-    'referenceNo:',
-    'additionalInfo:',
-    'msgId:',
-    'isoResponseCode:',
-    'isoResponseMessage:'
+    '0responseCode:',
+    '0responseMessage:',
+    '0beneficiaryAccountName:',
+    '0beneficiaryAccountNo:',
+    '0referenceNo:',
+    '0additionalInfo:',
+    '1msgId:',
+    '1isoResponseCode:',
+    '1isoResponseMessage:'
 ]
 
 res_trf_inter_lib = [
-    'responseCode:',
-    'responseMessage:',
-    'referenceNo:',
-    'beneficiaryAccountNo:',
-    'additionalInfo:',
-    'isoResponseCode:',
-    'isoResponseMessage:'
+    '0responseCode:',
+    '0responseMessage:',
+    '0referenceNo:',
+    '0beneficiaryAccountNo:',
+    '0additionalInfo:',
+    '1isoResponseCode:',
+    '1isoResponseMessage:'
 ]
 
 res_trf_status_lib = [
-    'responseCode:',
-    'responseMessage:',
-    'originalReferenceNo:',
-    'referenceNumber:',
-    'beneficiaryAccountNo:',
-    'serviceCode:',
-    'sourceAccountNo:',
-    'latestTransactionStatus:',
-    'transactionStatusDesc:',
-    'additionalInfo:',
-    'isoResponseCode:',
-    'isoResponseMessage:'
+    '0responseCode:',
+    '0responseMessage:',
+    '0originalReferenceNo:',
+    '0referenceNumber:',
+    '0beneficiaryAccountNo:',
+    '0serviceCode:',
+    '0sourceAccountNo:',
+    '0latestTransactionStatus:',
+    '0transactionStatusDesc:',
+    '0additionalInfo:',
+    '1isoResponseCode:',
+    '1isoResponseMessage:'
 ]
 
 res_balance_inq_lib = [
-    'responseCode:',
-    'responseMessage:',
-    'accountInfos:',
-    'balanceType:',
-    'availableBalance:',
-    'value:',
-    'currency:'
+    '0responseCode:',
+    '0responseMessage:',
+    '0accountInfos:',
+    '1balanceType:',
+    '1availableBalance:',
+    '2value:',
+    '2currency:'
 ]
 
 expected_balance = [
@@ -227,6 +232,12 @@ expected_transfer = [
     }
 ]
 
+def divider_vertical():
+    st.markdown(
+        "<div style='border-left: 1px solid #888; height: 130px; margin: auto; width: 1px;'></div>",
+        unsafe_allow_html=True,
+    )
+
 def is_valid_timestamp(value: str) -> bool:
     PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$")
 
@@ -239,17 +250,87 @@ def is_valid_timestamp(value: str) -> bool:
         return 'FORMAT INVALID!'
 
 def is_valid_authorize(value: str) -> bool:
-    BEARER_PATTERN = re.compile(r"^Bearer ([0-9a-f]{54})$")
+    BEARER_PATTERN = value.startswith("Bearer ")
 
-    if not isinstance(value, str) or not BEARER_PATTERN.fullmatch(value):
+    if BEARER_PATTERN.fullmatch(value):
         return 'FORMAT INVALID!'
     else:
         return value
 
 
-def disburse_check_summary(df, case):
+def disburse_check_summary(df, case, partner_id, partner_key, scripts):
+    header_false = []
+    body_false = []
 
-    req_temp = df['Request']
+    if case['type'] == 'positive':
+        info_color = 'green'
+    elif case['type'] == 'negative':
+        info_color = 'red'
+
+    st.toggle('Req and Res', key=f'req_res_log_{case['case']}')
+    with st.container(horizontal=True):
+        st.table(
+            {
+                ":material/lists: Test Case": f":gray-badge[**{case['case']}**]",
+                ":material/api: Endpoint": f":blue-badge[{df['Service']}]",
+                ":material/bug_report: Scenario": f":yellow-badge[{df['Scenario']}]",
+                ":material/fact_check: Expected Result": f":{info_color}-badge[{df['Expected Result']}]",
+            },
+            border="horizontal",
+            width="content",
+        )
+        divider_vertical()
+        if st.session_state[f'req_res_log_{case["case"]}']:
+            req_val = st.text_area('Request', value=df['Request'])
+            divider_vertical()
+            res_val = st.text_area('Response', value=df['Response'])
+            divider_vertical()
+        else:
+            req_val = df['Request']
+            res_val = df['Response']
+
+        st.radio('Flag', options=['PASS', 'NOT TESTED', 'NOT PASS'], index=1, key=f'test_flag_{case['case']}')
+
+        if st.session_state[f'test_flag_{case['case']}'] == 'NOT PASS':
+            reason_text = st.text_area('Reason', placeholder='Input your reason...', key=f'test_reason_{case['case']}')
+            if not reason_text:
+                reason_text = ''
+            if scripts == 'balance':
+                state.balance_flag.append({
+                    'flag' : 'NOT PASS',
+                    'reason' : reason_text
+                })
+            else:
+                state.transfer_flag.append({
+                    'flag' : 'NOT PASS',
+                    'reason' : reason_text
+                })
+        elif st.session_state[f'test_flag_{case['case']}'] == 'PASS':
+            if scripts == 'balance':
+                state.balance_flag.append({
+                    'flag' : 'PASS',
+                    'reason' : ''
+                })
+            else:
+                state.transfer_flag.append({
+                    'flag' : 'PASS',
+                    'reason' : ''
+                })
+
+        else:
+            if scripts == 'balance':
+                state.balance_flag.append({
+                    'flag' : 'NOT TESTED',
+                    'reason' : ''
+                })
+            else:
+                state.transfer_flag.append({
+                    'flag' : 'NOT TESTED',
+                    'reason' : ''
+                })
+
+    st.space('small')
+    req_temp = req_val
     req_temp = req_temp.replace('"','')
     req_temp = req_temp.replace('{','')
     req_temp = req_temp.replace('}','')
@@ -297,40 +378,194 @@ def disburse_check_summary(df, case):
         res_body_lib = res_trf_status_lib
 
     tb_header = []
+    is_true = True
     for header in req_header_lib:
-        match = re.search(rf"{header}\s*+([^,\n]+)", req_temp)
+        is_true = True
+        match = re.search(rf"{header}\s*+([^,\n]+)", req_temp, re.IGNORECASE)
 
         if match:
             token = match.group(1)
             if header == 'Authorization:':
-                val = is_valid_authorize(token)
+                val = token
+                if not token.startswith("Bearer "):
+                    is_true = False
             elif header == 'X-TIMESTAMP:':
                 val = is_valid_timestamp(token)
-            elif header in ['CHANNEL-ID:', 'X-EXTERNAL-ID:', 'X-PARTNER-ID:', 'X-SIGNATURE:']:
+                if val == 'FORMAT INVALID!':
+                    val = token
+                    is_true = False
+            elif header == 'X-PARTNER-ID:':
+                if token != partner_id:
+                    val = f'INVALID PARTNER ({token})'
+                    is_true = False
+                else:
+                    val = token
+            elif header in ['CHANNEL-ID:', 'X-EXTERNAL-ID:', 'X-SIGNATURE:']:
                 val = token
             elif header == 'Content-Type:':
                 if token.lower() == 'application/json':
                     val = token
                 else:
                     val = 'INVALID FORMAT!'
+                    is_true = False
             else:
                 val = 'Value Not Found!'
-                
-            st.code(f'✅ {header} {val}')
-            tb_header.append({
-                'Header' : header,
-                'Value' : val,
-                'Check' : '✅'
-            })
+
+            if is_true:
+            # st.code(f'✅ {header} {val}')
+                tb_header.append({
+                    'Header' : header,
+                    'Value' : val,
+                    'Check' : '✅'
+                })
+            else:
+                tb_header.append({
+                    'Header' : header,
+                    'Value' : val,
+                    'Check' : '❌ Invalid Value'
+                })
+
         else:
-            st.code(f"❌ {header} Not Found!")
+            # st.code(f"❌ {header} Not Found!")
             tb_header.append({
                 'Header' : header,
                 'Value' : '--',
-                'Check' : '❌'
+                'Check' : '❌ Not Found'
+            })
+            header_false.append([header])
+
+    tb_body_req = []
+    is_true = True
+    for body in req_body_lib:
+        indent = int(body[:1])
+        body = str(body[1:])
+        match = re.search(rf"{body}\s*+([^,\n]+)", req_temp)
+        if match:
+            token = match.group(1)
+            if body in ['additionalInfo:', 'amount:', 'senderInfo:']:
+                tb_body_req.append({
+                    'Body' : (indent*'\t\t\t\t\t\t') + body,
+                    'Value' : '--',
+                    'Check' : '✅'
+                })
+            elif body == 'dspsign:':
+                if token == 'Bearer ' + generate_jwt({"clientId": partner_id}, partner_key):
+                    tb_body_req.append({
+                        'Body' : (indent*'\t\t\t\t\t\t') + body,
+                        'Value' : token,
+                        'Check' : '✅'
+                    })
+                else:
+                    tb_body_req.append({
+                        'Body' : (indent*'\t\t\t\t\t\t') + body,
+                        'Value' : token,
+                        'Check' : '❌ Invalid Value'
+                    })
+            elif body == 'transferService:':
+                if st.session_state.is_bifast:
+                    if token == 'BI FAST':
+                        tb_body_req.append({
+                            'Body' : (indent*'\t\t\t\t\t\t') + body,
+                            'Value' : token,
+                            'Check' : '✅'
+                        })
+                    else:
+                        tb_body_req.append({
+                            'Body' : (indent*'\t\t\t\t\t\t') + body,
+                            'Value' : token,
+                            'Check' : '❌ Invalid Value'
+                        })
+                else:
+                    if token == 'REALTIME ONLINE':
+                        tb_body_req.append({
+                            'Body' : (indent*'\t\t\t\t\t\t') + body,
+                            'Value' : token,
+                            'Check' : '✅'
+                        })
+                    else:
+                        tb_body_req.append({
+                            'Body' : (indent*'\t\t\t\t\t\t') + body,
+                            'Value' : token,
+                            'Check' : '❌ Invalid Value'
+                        })
+            else:
+                tb_body_req.append({
+                    'Body' : (indent*'\t\t\t\t\t\t') + body,
+                    'Value' : token,
+                    'Check' : '✅'
+                })
+        else:
+            tb_body_req.append({
+                'Body' : (indent*'\t\t\t\t\t\t') + body,
+                'Value' : '--',
+                'Check' : '❌ Not Found'
+            })
+    
+    res_temp = res_val
+    res_temp = res_temp.replace('"','')
+    res_temp = res_temp.replace('{','')
+    res_temp = res_temp.replace('}','')
+    res_temp = res_temp.replace('[','')
+    res_temp = res_temp.replace(']','')
+    res_temp = res_temp.replace('\\','')
+
+    tb_body_res = []
+    is_true = True
+    if 'xx' not in case['code']:
+        rc = rf"\b{case['code']}\b"
+    else:
+        rc = rf"\b{case['code'][:3]}\d{{2}}{case['code'][5:]}\b"
+    for body in res_body_lib:
+        indent = int(body[:1])
+        body = str(body[1:])
+        is_true = True
+        match = re.search(rf"{body}\s*+([^,\n]+)", res_temp)
+
+        if match:
+            token = match.group(1)
+            if body == 'responseCode:':
+                if re.search(rc, token):
+                    val = token
+                else:
+                    val = token
+                    is_true = False
+            elif body == 'responseMessage:':
+                if all(k.lower() in token.lower() for k in case['message']):
+                    val = token
+                else:
+                    val = token
+                    is_true = False
+            elif body in ['additionalInfo:', 'accountInfos:', 'availableBalance:']:
+                val = '--'
+            else:
+                val = token
+
+            if is_true:
+                tb_body_res.append({
+                    'Body' : (indent*'\t\t\t\t\t\t') + body,
+                    'Value' : val,
+                    'Check' : '✅'
+                })
+            else:
+                tb_body_res.append({
+                    'Body' : (indent*'\t\t\t\t\t\t') + body,
+                    'Value' : val,
+                    'Check' : '❌ Invalid Value'
+                })
+        else:
+            tb_body_res.append({
+                'Body' : (indent*'\t\t\t\t\t\t') + body,
+                'Value' : '--',
+                'Check' : '❌ Not Found'
             })
 
-    st.table(tb_header)
+
+    with st.container(horizontal=True):
+        with st.container():
+            st.dataframe(tb_header)
+            st.dataframe(tb_body_req)
+        with st.container():
+            st.dataframe(tb_body_res)
     st.divider()
 
 def disburse_check_detailed(df, case):
@@ -351,14 +586,63 @@ def disburse_check_detailed(df, case):
         width="content",
     )
 def new_disburse():
-    state = st.session_state
+    if 'check' not in state:
+        state.check = False
+    if 'balance_flag' not in state:
+        state.balance_flag = False
+    if 'transfer_flag' not in state:
+        state.transfer_flag = False
 
     st.title('NEW DISBURSE')
 
+    if st.button('← Back', width='stretch'):
+        state.page = 'home'
+        st.rerun()
+
+    st.toggle('BI FAST?', key='is_bifast')
+    with st.container(horizontal=True):
+        partner_id = st.text_input('Partner ID')
+        partner_key = st.text_input('Partner Key')
     excel_file = st.file_uploader("Upload an Excel file", type=["xlsx"])
+    if st.button('Check', width='stretch'):
+        state.check = True
+    wb = load_workbook(excel_file)          # buka workbook
+    ws = wb["Balance Services"]
+    balance_cell = [['G10', 'H10'], ['G11', 'H11'], ['G12', 'H12'], ['G13', 'H13'], ['G14', 'H14'], ['G15', 'H15']]
+    for index in range(len(state.balance_flag)):
+        val = state.balance_flag[index]
+        cell = balance_cell[index]
 
+        ws[cell[0]] = val['flag']
+        ws[cell[1]] = val['reason']
 
-    if excel_file:
+    ws = wb["Interbank Transfer"]
+    transfer_cell = [['G10', 'H10'], ['G11', 'H11'], ['G12', 'H12'], ['G13', 'H13'], ['G14', 'H14'], ['G16', 'H16'], ['G19', 'H19'], ['G20', 'H20'], ['G21', 'H21'], ['G22', 'H22']]
+    for index in range(len(state.transfer_flag)):
+        val = state.transfer_flag[index]
+        cell = transfer_cell[index]
+
+        ws[cell[0]] = val['flag']
+        ws[cell[1]] = val['reason']
+
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    st.download_button(
+        "Download hasil",
+        data=output,
+        file_name="hasil.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        width='stretch'
+    )
+
+    if st.button('Refresh', width='stretch'):
+        st.rerun()
+    
+    if state.check and excel_file:
+        state.balance_flag = []
+        state.transfer_flag = []
         
         balance_df = pd.read_excel(excel_file, sheet_name='Balance Services', header=8)  # reads the first sheet
         transfer_df = pd.read_excel(excel_file, sheet_name='Interbank Transfer', header=8)  # reads the first sheet
@@ -370,18 +654,15 @@ def new_disburse():
             transfer_df.iloc[9:13],   # baris 9-12
         ]).reset_index(drop=True)
 
-        summary, detailed = st.tabs(['Summary', 'Detailed'])
+        
+        balance_tab, transfer_tab = st.tabs(['Balance Services', 'Interbank Transfer'])
 
-        with summary:
+        with balance_tab:
+            st.header('Balance Services')
             for index, row in balance_df.iterrows():
-                disburse_check_summary(row, expected_balance[index])
+                disburse_check_summary(row, expected_balance[index], partner_id, partner_key, 'balance')
 
+        with transfer_tab:
+            st.header('Interbank Transfer')
             for index, row in transfer_df.iterrows():
-                disburse_check_summary(row, expected_transfer[index])
-
-        with detailed:
-            for index, row in balance_df.iterrows():
-                disburse_check_detailed(row, expected_balance[index])
-
-            for index, row in transfer_df.iterrows():
-                disburse_check_detailed(row, expected_transfer[index])
+                disburse_check_summary(row, expected_transfer[index], partner_id, partner_key, 'transfer')
