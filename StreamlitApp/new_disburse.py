@@ -387,6 +387,10 @@ def disburse_check_summary(df, case, partner_id, partner_key, scripts):
                     val = token
                     if not token.startswith("Bearer "):
                         is_true = False
+                elif header == 'X-SIGNATURE:':
+                    val = token
+                    if not token.endswith("=="):
+                        is_true = False
                 elif header == 'X-TIMESTAMP:':
                     val = is_valid_timestamp(token)
                     if val == 'FORMAT INVALID!':
@@ -398,7 +402,7 @@ def disburse_check_summary(df, case, partner_id, partner_key, scripts):
                         is_true = False
                     else:
                         val = token
-                elif header in ['CHANNEL-ID:', 'X-EXTERNAL-ID:', 'X-SIGNATURE:']:
+                elif header in ['CHANNEL-ID:', 'X-EXTERNAL-ID:']:
                     val = token
                 elif header == 'Content-Type:':
                     if token.lower() == 'application/json':
