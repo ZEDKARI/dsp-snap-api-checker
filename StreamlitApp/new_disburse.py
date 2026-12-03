@@ -1,78 +1,105 @@
 import streamlit as st
-import pandas as pd
 import re
+import json
 from datetime import datetime
-from jwt_count import generate_jwt
-from openpyxl import load_workbook
-from io import BytesIO
+import pandas as pd
 
 state = st.session_state
 
-req_header_lib = [
-    'Authorization:', 
-    'CHANNEL-ID:', 
+req_header_token_lib = [
+    'Content-Type:',
+    'X-TIMESTAMP:',
+    'X-CLIENT-KEY:',
+    'X-SIGNATURE:'
+]
+
+req_header_transaction_lib = [
     'Content-Type:', 
-    'X-EXTERNAL-ID:', 
-    'X-PARTNER-ID:', 
+    'Authorization:', 
+    'X-TIMESTAMP:',
     'X-SIGNATURE:', 
-    'X-TIMESTAMP:'
+    'X-PARTNER-ID:', 
+    'X-EXTERNAL-ID:', 
+    'X-IP-ADDRESS:',
+    'X-DEVICE-ID:',
+    'CHANNEL-ID:', 
+    'X-LATITUDE:',
+    'X-LONGITUDE:'
+]
+
+req_header_notify_lib = [
+    'Content-Type:', 
+    'X-TIMESTAMP:',
+    'X-SIGNATURE:', 
+    'X-PARTNER-ID:', 
+    'X-EXTERNAL-ID:', 
+    'CHANNEL-ID:'
 ]
 
 req_body_acc_token_lib = [
-    '0grant_type:', 
+    '0grant_type:',
     '0additionalInfo:',
     '1clientSecret:'
 ]
 
-req_body_account_inq_lib = [
-    '0partnerReferenceNo:', 
-    '0beneficiaryBankCode:', 
-    '0beneficiaryAccountNo:', 
-    '0additionalInfo:', 
-    '1transferService:', 
-    '1amount:', 
-    '2value:', 
-    '2currency:', 
-    '1dspsign:'
-]
-
-req_body_trf_inter_lib = [
-    '0partnerReferenceNo:', 
-    '0sourceAccountNo:', 
-    '0beneficiaryBankCode:', 
-    '0beneficiaryAccountNo:', 
-    '0beneficiaryAccountName:', 
-    '0transactionDate:', 
-    '0amount:', 
-    '1value:', 
+req_body_generate_mpm_lib = [
+    '0partnerReferenceNo:',
+    '0merchantId:',
+    '0terminalId:',
+    '0amount:',
+    '1value:',
     '1currency:',
     '0additionalInfo:',
-    '1msgId:',
-    '1disbDescription:',
-    '1disbCategory:',
-    '1senderInfo:',
-    '2name:',
-    '2accountType:',
-    '2accountInstId:',
-    '2country:',
-    '2city:',
-    '2identificationType:',
-    '2identificationNumber:',
-    '1dspsign:'
+    '1productType:',
+    '1isWebview:',
+    '1billingId:',
+    '0validityPeriod:',
+    '0callbackUrl:'
 ]
 
-req_body_trf_status_lib = [
+req_body_notify_mpm_lib = [
     '0originalPartnerReferenceNo:',
+    '0originalReferenceNo:',
+    '0latestTransactionStatus:',
+    '0transactionStatusDesc:',
+    '0amount:',
+    '1value:',
+    '1currency:',
+    '0additionalInfo:',
+    '1transactionHash:',
+    '1transactionDate:',
+    '1invoiceNumber:',
+    '1transactionId:',
+    '1issuerData:',
+    '2cPan:',
+    '2issInsCode:',
+    '2issInsName:',
+    '1merchantData:',
+    '2merchantId:',
+    '2terminalId:',
+    '2mpan:'
+]
+
+req_body_mpm_status_lib = [
+    '0originalPartnerReferenceNo:',
+    '0originalExternalId:',
+    '0transactionDate:',
     '0serviceCode:',
     '0additionalInfo:',
-    '1msgId:',
-    '1dspsign:'
+    '1transactionHash:',
+    '1merchantId:'
 ]
 
-req_body_balance_inq_lib = [
-    '0accountNo:',
-    '0additionalInfo:',
-    '1dspsign:'
+req_body_mpm_refund_lib = [
+    '0partnerRefundNo:',
+    '0originalPartnerReferenceNo:',
+    '0originalReferenceNo:',
+    '0originalExternalId:',
+    '0merchantId:',
+    '0refundAmount:',
+    '1value:',
+    '1currency:',
+    '0reason:'
 ]
 
 res_acc_token_lib = [
@@ -83,160 +110,135 @@ res_acc_token_lib = [
     '0responseMessage:'
 ]
 
-res_account_inq_lib = [
+res_mpm_generate_lib = [
     '0responseCode:',
     '0responseMessage:',
-    '0beneficiaryAccountName:',
-    '0beneficiaryAccountNo:',
-    '0referenceNo:',
+    '0partnerReferenceNo:',
+    '0qrContent:',
+    '0redirectUrl:',
     '0additionalInfo:',
-    '1msgId:',
-    '1isoResponseCode:',
-    '1isoResponseMessage:'
+    '1transactionHash:'
 ]
 
-res_trf_inter_lib = [
+res_mpm_notify_lib = [
     '0responseCode:',
-    '0responseMessage:',
-    '0referenceNo:',
-    '0beneficiaryAccountNo:',
-    '0additionalInfo:',
-    '1isoResponseCode:',
-    '1isoResponseMessage:'
+    '0responseMessage:'
 ]
 
-res_trf_status_lib = [
+res_mpm_status_lib = [
     '0responseCode:',
     '0responseMessage:',
+    '0originalPartnerReferenceNo:',
     '0originalReferenceNo:',
-    '0referenceNumber:',
-    '0beneficiaryAccountNo:',
-    '0serviceCode:',
-    '0sourceAccountNo:',
     '0latestTransactionStatus:',
     '0transactionStatusDesc:',
+    '0transactionDate:',
+    '0serviceCode:',
+    '0amount:',
+    '1value:',
+    '1currency:',
     '0additionalInfo:',
-    '1isoResponseCode:',
-    '1isoResponseMessage:'
+    '1transactionHash:',
+    '1invoiceNumber:',
+    '1transactionId:',
+    '1issuerData:',
+    '2cPan:',
+    '2issInsCode:',
+    '2issInsName:',
+    '1merchantData:',
+    '2merchantId:',
+    '2terminalId:',
+    '2mpan:'
 ]
 
-res_balance_inq_lib = [
+res_mpm_refund_lib = [
     '0responseCode:',
     '0responseMessage:',
-    '0accountInfos:',
-    '1balanceType:',
-    '1availableBalance:',
-    '2value:',
-    '2currency:'
+    '0originalPartnerReferenceNo:',
+    '0originalReferenceNo:',
+    '0originalExternalId:',
+    '0partnerRefundNo:',
+    '0refundNo:',
+    '0refundTime:',
+    '0refundAmount:',
+    '1value:',
+    '1currency:'
 ]
 
-expected_balance = [
+expected_mpm = [
     {
-        "case" : "3.1",
+        "case" : "18.1",
         "code" : "401xx01",
         "message" : ["invalid", 'token'],
         "type" : "negative"
     },
     {
-        "case" : "3.2",
+        "case" : "18.2",
         "code" : "401xx00",
         "message" : ["unauthorized"],
         "type" : "negative"
     },
     {
-        "case" : "3.3",
+        "case" : "18.3",
         "code" : "400xx02",
         "message" : ["invalid", "mandatory", "field"],
         "type" : "negative"
     },
     {
-        "case" : "3.4",
+        "case" : "18.4",
         "code" : "400xx01",
         "message" : ["invalid", "format", "field"],
         "type" : "negative"
     },
     {
-        "case" : "3.5",
+        "case" : "18.5",
         "code" : "409xx00",
         "message" : ["conflict"],
         "type" : "negative"
     },
     {
-        "case" : "3.6",
-        "code" : "2001100",
+        "case" : "18.6",
+        "code" : "2004700",
+        "message" : ["successful"],
+        "type" : "positive"
+    },
+    {
+        "case" : "18.7",
+        "code" : "4044708",
+        "message" : ["invalid", "merchant"],
+        "type" : "negative"
+    },
+    {
+        "case" : "18.18",
+        "code" : "2005200",
+        "message" : ["successful"],
+        "type" : "positive"
+    },
+    {
+        "case" : "18.19",
+        "code" : "2005200",
+        "message" : ["successful"],
+        "type" : "positive"
+    },
+    {
+        "case" : "18.22",
+        "code" : "2007800",
+        "message" : ["successful"],
+        "type" : "positive"
+    },
+    {
+        "case" : "18.23",
+        "code" : "2027800",
+        "message" : ["request", "progress"],
+        "type" : "positive"
+    },
+    {
+        "case" : "18.24",
+        "code" : "2005300",
         "message" : ["successful"],
         "type" : "positive"
     }
 ]
-
-expected_transfer = [
-    {
-        "case" : "8.1",
-        "code" : "401xx01",
-        "message" : ["invalid", 'token'],
-        "type" : "negative"
-    },
-    {
-        "case" : "8.2",
-        "code" : "401xx00",
-        "message" : ["unauthorized"],
-        "type" : "negative"
-    },
-    {
-        "case" : "8.3",
-        "code" : "400xx02",
-        "message" : ["invalid", "mandatory", "field"],
-        "type" : "negative"
-    },
-    {
-        "case" : "8.4",
-        "code" : "400xx01",
-        "message" : ["invalid", "format", "field"],
-        "type" : "negative"
-    },
-    {
-        "case" : "8.5",
-        "code" : "409xx00",
-        "message" : ["conflict"],
-        "type" : "negative"
-    },
-    {
-        "case" : "8.7",
-        "code" : "2001600",
-        "message" : ["successful"],
-        "type" : "positive"
-    },
-    {
-        "case" : "8.10",
-        "code" : "2001800",
-        "message" : ["successful"],
-        "type" : "positive"
-    },
-    {
-        "case" : "8.11",
-        "code" : "4031814",
-        "message" : ["insufficient", "fund"],
-        "type" : "negative"
-    },
-    {
-        "case" : "8.12",
-        "code" : "4091801",
-        "message" : ["duplicate", 'partnerreferenceno'],
-        "type" : "negative"
-    },
-    {
-        "case" : "8.13",
-        "code" : "2003600",
-        "message" : ["successful"],
-        "type" : "positive"
-    }
-]
-
-def divider_vertical():
-    st.markdown(
-        "<div style='border-left: 1px solid #888; height: 130px; margin: auto; width: 1px;'></div>",
-        unsafe_allow_html=True,
-    )
 
 def is_valid_timestamp(value: str) -> bool:
     PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$")
@@ -250,18 +252,22 @@ def is_valid_timestamp(value: str) -> bool:
         return 'FORMAT INVALID!'
 
 def is_valid_authorize(value: str) -> bool:
-    BEARER_PATTERN = value.startswith("Bearer ")
+    BEARER_PATTERN = re.compile(r"Bearer [A-Za-z0-9\-._~+/]+=*")
 
-    if BEARER_PATTERN.fullmatch(value):
+    if not isinstance(value, str) or not BEARER_PATTERN.fullmatch(value):
         return 'FORMAT INVALID!'
     else:
         return value
 
+def divider_vertical():
+    st.markdown(
+        "<div style='border-left: 1px solid #888; height: 135px; margin: auto; width: 1px;'></div>",
+        unsafe_allow_html=True,
+    )
 
-def disburse_check_summary(df, case, partner_id, partner_key, scripts):
-    header_false = []
-    body_false = []
-
+def mpm_check_summary(df, case, scripts):
+    if f'flag_index_{case["case"]}' not in state:
+        state[f'flag_index_{case["case"]}'] = 1
     if case['type'] == 'positive':
         info_color = 'green'
     elif case['type'] == 'negative':
@@ -289,42 +295,42 @@ def disburse_check_summary(df, case, partner_id, partner_key, scripts):
             req_val = df['Request']
             res_val = df['Response']
 
-        st.radio('Flag', options=['PASS', 'NOT TESTED', 'NOT PASS'], index=1, key=f'test_flag_{case['case']}')
+        st.radio('Flag', options=['PASS', 'NOT TESTED', 'NOT PASS'], index=state[f'flag_index_{case["case"]}'], key=f'test_flag_{case['case']}')
 
         if st.session_state[f'test_flag_{case['case']}'] == 'NOT PASS':
             reason_text = st.text_area('Reason', placeholder='Input your reason...', key=f'test_reason_{case['case']}')
             if not reason_text:
                 reason_text = ''
-            if scripts == 'balance':
-                state.balance_flag.append({
+            if scripts == 'mpm':
+                state.qr_mpm_flag.append({
                     'flag' : 'NOT PASS',
                     'reason' : reason_text
                 })
             else:
-                state.transfer_flag.append({
+                state.qr_cpm_flag.append({
                     'flag' : 'NOT PASS',
                     'reason' : reason_text
                 })
         elif st.session_state[f'test_flag_{case['case']}'] == 'PASS':
-            if scripts == 'balance':
-                state.balance_flag.append({
+            if scripts == 'mpm':
+                state.qr_mpm_flag.append({
                     'flag' : 'PASS',
                     'reason' : ''
                 })
             else:
-                state.transfer_flag.append({
+                state.qr_cpm_flag.append({
                     'flag' : 'PASS',
                     'reason' : ''
                 })
 
         else:
-            if scripts == 'balance':
-                state.balance_flag.append({
+            if scripts == 'mpm':
+                state.qr_mpm_flag.append({
                     'flag' : 'NOT TESTED',
                     'reason' : ''
                 })
             else:
-                state.transfer_flag.append({
+                state.qr_cpm_flag.append({
                     'flag' : 'NOT TESTED',
                     'reason' : ''
                 })
@@ -338,45 +344,53 @@ def disburse_check_summary(df, case, partner_id, partner_key, scripts):
     req_temp = req_temp.replace(']','')
     req_temp = req_temp.replace('\\','')
     url = re.search(r"https?://\S+", req_temp)
+
     if url:
         st.write(f':green-background[:green[URL Endpoint : {url.group(0)}]]')
         url = url.group(0)
         endpoint = url.split("/")[-1]
         if df['Service'] == 'Any Service':
-            if endpoint == 'balance-inquiry':
-                req_body_lib = req_body_balance_inq_lib
-                res_body_lib = res_balance_inq_lib
+            if endpoint == 'qr-mpm-generate':
+                req_body_lib = req_body_generate_mpm_lib
+                res_body_lib = res_mpm_generate_lib
+                req_header_lib = req_header_transaction_lib
             elif endpoint == 'b2b':
                 req_body_lib = req_body_acc_token_lib
                 res_body_lib = res_acc_token_lib
-            elif endpoint == 'account-inquiry-external':
-                req_body_lib = req_body_account_inq_lib
-                res_body_lib = res_account_inq_lib
-            elif endpoint == 'transfer-interbank':
-                req_body_lib = req_body_trf_inter_lib
-                res_body_lib = res_trf_inter_lib
-            elif endpoint == 'status':
-                req_body_lib = req_body_trf_status_lib
-                res_body_lib = res_trf_status_lib
-            # elif endpoint == 'notify':
-            #     req_body_lib = req_body_
-            #     res_body_lib = res_trf_status_lib
+                req_header_lib = req_header_token_lib
+            elif endpoint == 'notify':
+                req_body_lib = req_body_notify_mpm_lib
+                res_body_lib = res_mpm_notify_lib
+                req_header_lib = req_header_notify_lib
+            elif endpoint == 'qr-mpm-status':
+                req_body_lib = req_body_mpm_status_lib
+                res_body_lib = res_mpm_status_lib
+                req_header_lib = req_header_transaction_lib
+            elif endpoint == 'qr-mpm-refund':
+                req_body_lib = req_body_mpm_refund_lib
+                res_body_lib = res_mpm_refund_lib
+                req_header_lib = req_header_transaction_lib
 
-        elif df['Service'] == 'Balance Inquiry':
-            req_body_lib = req_body_balance_inq_lib
-            res_body_lib = res_balance_inq_lib
-        elif df['Service'] == 'Eksternal Account Inquiry':
-            req_body_lib = req_body_account_inq_lib
-            res_body_lib = res_account_inq_lib
-        elif df['Service'] == 'Interbank Trigger Transfer':
-            req_body_lib = req_body_trf_inter_lib
-            res_body_lib = res_trf_inter_lib
+        elif df['Service'] == 'QR MPM - Generate QR':
+            req_body_lib = req_body_generate_mpm_lib
+            res_body_lib = res_mpm_generate_lib
+            req_header_lib = req_header_transaction_lib
+        elif df['Service'] == 'Payment Notification':
+            req_body_lib = req_body_notify_mpm_lib
+            res_body_lib = res_mpm_notify_lib
+            req_header_lib = req_header_notify_lib
         elif df['Service'] == 'Transaction Status Inquiry':
-            req_body_lib = req_body_trf_status_lib
-            res_body_lib = res_trf_status_lib
+            req_body_lib = req_body_mpm_status_lib
+            res_body_lib = res_mpm_status_lib
+            req_header_lib = req_header_transaction_lib
+        elif df['Service'] == 'Refund Payment':
+            req_body_lib = req_body_mpm_refund_lib
+            res_body_lib = res_mpm_refund_lib
+            req_header_lib = req_header_transaction_lib
 
         tb_header = []
         is_true = True
+
         for header in req_header_lib:
             is_true = True
             match = re.search(rf"{header}\s*+([^,\n]+)", req_temp, re.IGNORECASE)
@@ -387,22 +401,14 @@ def disburse_check_summary(df, case, partner_id, partner_key, scripts):
                     val = token
                     if not token.startswith("Bearer "):
                         is_true = False
-                elif header == 'X-SIGNATURE:':
-                    val = token
-                    if not token.endswith("=="):
-                        is_true = False
                 elif header == 'X-TIMESTAMP:':
                     val = is_valid_timestamp(token)
                     if val == 'FORMAT INVALID!':
                         val = token
                         is_true = False
-                elif header == 'X-PARTNER-ID:':
-                    if token != partner_id:
-                        val = f'INVALID PARTNER ({token})'
-                        is_true = False
-                    else:
-                        val = token
-                elif header in ['CHANNEL-ID:', 'X-EXTERNAL-ID:']:
+                elif header in ['CHANNEL-ID:', 'X-EXTERNAL-ID:', 'X-SIGNATURE:', 'X-PARTNER-ID:', 'X-DEVICE-ID:']:
+                    val = token
+                elif header.upper() in ['X-IP-ADDRESS:', 'X-LATITUDE:', 'X-LONGITUDE:']:
                     val = token
                 elif header == 'Content-Type:':
                     if token.lower() == 'application/json':
@@ -412,84 +418,50 @@ def disburse_check_summary(df, case, partner_id, partner_key, scripts):
                         is_true = False
                 else:
                     val = 'Value Not Found!'
+                    is_true = False
 
                 if is_true:
-                # st.code(f'✅ {header} {val}')
                     tb_header.append({
-                        'Header' : header,
+                        'Header' : header + ' (Optional)' if header.upper() in ['X-IP-ADDRESS:', 'X-LATITUDE:', 'X-LONGITUDE:'] else header,
                         'Value' : val,
                         'Check' : '✅'
                     })
                 else:
                     tb_header.append({
-                        'Header' : header,
+                        'Header' : header + ' (Optional)' if header.upper() in ['X-IP-ADDRESS:', 'X-LATITUDE:', 'X-LONGITUDE:'] else header,
                         'Value' : val,
                         'Check' : '❌ Invalid Value'
                     })
 
             else:
-                # st.code(f"❌ {header} Not Found!")
                 tb_header.append({
-                    'Header' : header,
+                    'Header' : header + ' (Optional)' if header.upper() in ['X-IP-ADDRESS:', 'X-LATITUDE:', 'X-LONGITUDE:'] else header,
                     'Value' : '--',
-                    'Check' : '❌ Not Found'
+                    'Check' : '➖ Optional' if header.upper() in ['X-IP-ADDRESS:', 'X-LATITUDE:', 'X-LONGITUDE:'] else '❌ Not Found'
                 })
-                header_false.append([header])
 
         tb_body_req = []
         is_true = True
+        OPTIONAL_BASE = ['merchantId:', 'mpan:', 'isWebview:', 'billingId:',
+                 'validityPeriod:', 'callbackUrl:', 'merchantData:']
         for body in req_body_lib:
             indent = int(body[:1])
             body = str(body[1:])
             match = re.search(rf"{body}\s*+([^,\n]+)", req_temp)
             if match:
                 token = match.group(1)
-                if body in ['additionalInfo:', 'amount:', 'senderInfo:']:
+                if body in ['additionalInfo:', 'amount:', 'issuerData:', 'refundAmount:', 'merchantData:']:
                     tb_body_req.append({
-                        'Body' : (indent*'\t\t\t\t\t\t') + body,
+                        'Body' : (indent*'\t\t\t\t\t\t') + body + ' (Optional)' if body == 'merchantData:' else (indent*'\t\t\t\t\t\t') + body,
                         'Value' : '--',
                         'Check' : '✅'
                     })
-                elif body == 'dspsign:':
-                    if token == 'Bearer ' + generate_jwt({"clientId": partner_id}, partner_key):
-                        tb_body_req.append({
-                            'Body' : (indent*'\t\t\t\t\t\t') + body,
-                            'Value' : token,
-                            'Check' : '✅'
-                        })
-                    else:
-                        tb_body_req.append({
-                            'Body' : (indent*'\t\t\t\t\t\t') + body,
-                            'Value' : token,
-                            'Check' : '❌ Invalid Value'
-                        })
-                elif body == 'transferService:':
-                    if st.session_state.is_bifast:
-                        if token == 'BI FAST':
-                            tb_body_req.append({
-                                'Body' : (indent*'\t\t\t\t\t\t') + body,
-                                'Value' : token,
-                                'Check' : '✅'
-                            })
-                        else:
-                            tb_body_req.append({
-                                'Body' : (indent*'\t\t\t\t\t\t') + body,
-                                'Value' : token,
-                                'Check' : '❌ Invalid Value'
-                            })
-                    else:
-                        if token == 'REALTIME ONLINE':
-                            tb_body_req.append({
-                                'Body' : (indent*'\t\t\t\t\t\t') + body,
-                                'Value' : token,
-                                'Check' : '✅'
-                            })
-                        else:
-                            tb_body_req.append({
-                                'Body' : (indent*'\t\t\t\t\t\t') + body,
-                                'Value' : token,
-                                'Check' : '❌ Invalid Value'
-                            })
+                elif body in ['merchantId:', 'terminalId:', 'mpan:', 'isWebview:', 'billingId:', 'validityPeriod:', 'callbackUrl:']:
+                    tb_body_req.append({
+                        'Body' : (indent*'\t\t\t\t\t\t') + body + ' (Optional)',
+                        'Value' : token,
+                        'Check' : '✅'
+                    })
                 else:
                     tb_body_req.append({
                         'Body' : (indent*'\t\t\t\t\t\t') + body,
@@ -497,10 +469,18 @@ def disburse_check_summary(df, case, partner_id, partner_key, scripts):
                         'Check' : '✅'
                     })
             else:
+                is_generate_qr = (
+                    df['Service'] == 'QR MPM - Generate QR'
+                    or (df['Service'] == 'Any Service' and endpoint == 'qr-mpm-generate')
+                )
+                # Generate QR: terminalId wajib. Selain itu: terminalId optional
+                optional_fields = OPTIONAL_BASE if is_generate_qr else OPTIONAL_BASE + ['terminalId:']
+                is_optional = body in optional_fields
+
                 tb_body_req.append({
-                    'Body' : (indent*'\t\t\t\t\t\t') + body,
+                    'Body'  : (indent*'\t\t\t\t\t\t') + body + (' (Optional)' if is_optional else ''),
                     'Value' : '--',
-                    'Check' : '❌ Not Found'
+                    'Check' : '➖ Optional' if is_optional else '❌ Not Found'
                 })
         
         res_temp = res_val
@@ -544,7 +524,7 @@ def disburse_check_summary(df, case, partner_id, partner_key, scripts):
 
                 if is_true:
                     tb_body_res.append({
-                        'Body' : (indent*'\t\t\t\t\t\t') + body,
+                        'Body' : (indent*'\t\t\t\t\t\t') + body + ' (Optional)' if body in ['refundNo:', 'merchantData:', 'merchantId:', 'terminalId:', 'mpan:'] else (indent*'\t\t\t\t\t\t') + body,
                         'Value' : val,
                         'Check' : '✅'
                     })
@@ -568,130 +548,70 @@ def disburse_check_summary(df, case, partner_id, partner_key, scripts):
                 st.dataframe(tb_body_req)
             with st.container():
                 st.dataframe(tb_body_res)
-        st.divider()
     else:
         st.error('URL Not Found!')
         st.divider()
-    
-
-def disburse_check_detailed(df, case):
-    if case['type'] == 'positive':
-        info_color = 'green'
-        info_message = 'Response'
+def refund_btn():
+    if state.is_refund:
+        state.is_refund = False
+        state.is_refund_btn = 'secondary'
     else:
-        info_color = 'red'
-        info_message = 'Error'
-    st.table(
-        {
-            ":material/lists: Test Case": f":gray-badge[**{case['case']}**]",
-            ":material/api: Endpoint": f":blue-badge[{df['Service']}]",
-            ":material/bug_report: Scenario": f":yellow-badge[{df['Scenario']}]",
-            ":material/fact_check: Expected Result": f":{info_color}-badge[{info_message} Code: {case['code']} \\\n{info_message} Message:]",
-        },
-        border="horizontal",
-        width="content",
-    )
-
-def bifast_btn():
-    if state.is_bifast:
-        state.is_bifast = False
-        state.is_bifast_btn = 'secondary'
-    else:
-        state.is_bifast = True
-        state.is_bifast_btn = 'primary'
-
-def new_disburse():
+        state.is_refund = True
+        state.is_refund_btn = 'primary'
+def api():
     if 'check' not in state:
         state.check = False
-    if 'balance_flag' not in state:
-        state.balance_flag = []
-    if 'transfer_flag' not in state:
-        state.transfer_flag = []
-    if 'is_bifast' not in state:
-        state.is_bifast = False
-    if 'is_bifast_btn' not in state:
-        state.is_bifast_btn = 'secondary'
-
-    st.title('NEW DISBURSE')
-
+    if 'qr_mpm_flag' not in state:
+        state.qr_mpm_flag = []
+    if 'qr_cpm_flag' not in state:
+        state.qr_cpm_flag = []
+    if 'is_refund' not in state:
+        state.is_refund = False
+    if 'is_refund_btn' not in state:
+        state.is_refund_btn = 'secondary'
+    st.title('QRIS SNAP')
+    
     if st.button('← Back', width='stretch'):
         state.page = 'home'
-        state.is_bifast_btn = 'secondary'
         state.check = False
-        state.balance_flag = []
-        state.transfer_flag = []
+        state.qr_mpm_flag = []
+        state.qr_cpm_flag = []
         st.rerun()
-
-    st.button('BI FAST?', width='stretch', on_click=bifast_btn, type=state.is_bifast_btn)
-    with st.container(horizontal=True):
-        partner_id = st.text_input('Partner ID')
-        partner_key = st.text_input('Partner Key')
+    st.button('REFUND?', width='stretch', on_click=refund_btn, type=state.is_refund_btn)
     excel_file = st.file_uploader("Upload an Excel file", type=["xlsx"])
     if st.button('Check', width='stretch'):
         state.check = True
 
-    if st.button('Export', width='stretch'):
-        wb = load_workbook(excel_file)          # buka workbook
-        ws = wb["Balance Services"]
-        balance_cell = [['G10', 'H10'], ['G11', 'H11'], ['G12', 'H12'], ['G13', 'H13'], ['G14', 'H14'], ['G15', 'H15']]
-        for index in range(len(state.balance_flag)):
-            val = state.balance_flag[index]
-            cell = balance_cell[index]
-
-            ws[cell[0]] = val['flag']
-            ws[cell[1]] = val['reason']
-
-        ws = wb["Interbank Transfer"]
-        transfer_cell = [['G10', 'H10'], ['G11', 'H11'], ['G12', 'H12'], ['G13', 'H13'], ['G14', 'H14'], ['G16', 'H16'], ['G19', 'H19'], ['G20', 'H20'], ['G21', 'H21'], ['G22', 'H22']]
-        for index in range(len(state.transfer_flag)):
-            val = state.transfer_flag[index]
-            cell = transfer_cell[index]
-
-            ws[cell[0]] = val['flag']
-            ws[cell[1]] = val['reason']
-
-        output = BytesIO()
-        wb.save(output)
-        output.seek(0)
-
-        st.download_button(
-            "Download hasil",
-            data=output,
-            file_name="hasil.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            width='stretch',
-            type='primary'
-        )
-
-    if st.button('Refresh', width='stretch'):
-        st.rerun()
-    
     if state.check and excel_file:
-        if partner_id != '' and partner_key != '':
-            state.balance_flag = []
-            state.transfer_flag = []
-            
-            balance_df = pd.read_excel(excel_file, sheet_name='Balance Services', header=8)  # reads the first sheet
-            transfer_df = pd.read_excel(excel_file, sheet_name='Interbank Transfer', header=8)  # reads the first sheet
+        state.qr_mpm_flag = []
+        state.qr_cpm_flag = []
+        qr_mpm_df = pd.read_excel(excel_file, sheet_name='QR MPM', header=8)
 
-            balance_df = balance_df[:6]
-            transfer_df = pd.concat([
-                transfer_df.iloc[0:5],    # baris 1-3
-                transfer_df.iloc[6:7],    # baris 5-6
-                transfer_df.iloc[9:13],   # baris 9-12
+        if state.is_refund:
+            qr_mpm_df = pd.concat([
+                qr_mpm_df.iloc[0:7],    # baris 1-3
+                qr_mpm_df.iloc[17:19],    # baris 5-6
+                qr_mpm_df.iloc[21:24],   # baris 9-12
+            ]).reset_index(drop=True)
+        else:
+            qr_mpm_df = pd.concat([
+                qr_mpm_df.iloc[0:7],    # baris 1-3
+                qr_mpm_df.iloc[17:19],    # baris 5-6
+                qr_mpm_df.iloc[23:24],   # baris 9-12
             ]).reset_index(drop=True)
 
-            
-            balance_tab, transfer_tab = st.tabs(['Balance Services', 'Interbank Transfer'])
+        mpm_tab, tba_tab = st.tabs(['QR MPM', 'TBA'])
 
-            with balance_tab:
-                st.header('Balance Services')
-                for index, row in balance_df.iterrows():
-                    disburse_check_summary(row, expected_balance[index], partner_id, partner_key, 'balance')
+        with mpm_tab:
+            st.header('QR MPM')
+            if state.is_refund:
+                expected_mpm_lib = expected_mpm
+            else:
+                expected_mpm_lib = expected_mpm[:-3] + expected_mpm[-1:]
 
-            with transfer_tab:
-                st.header('Interbank Transfer')
-                for index, row in transfer_df.iterrows():
-                    disburse_check_summary(row, expected_transfer[index], partner_id, partner_key, 'transfer')
-        else:
-            st.warning('Partner Key or Partner ID is not set')
+            for index, row in qr_mpm_df.iterrows():
+                mpm_check_summary(row, expected_mpm_lib[index], 'mpm')
+                st.divider()
+
+        with tba_tab:
+            st.header('TBA')
