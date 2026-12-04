@@ -598,6 +598,32 @@ def api():
     excel_file = st.file_uploader("Upload an Excel file", type=["xlsx"])
     if st.button('Check', width='stretch'):
         state.check = True
+    if st.button('Export', width='stretch'):
+        wb = load_workbook(excel_file)          # buka workbook
+        ws = wb["QR MPM"]
+        if state.is_refund:
+            balance_cell = [['G10', 'H10'], ['G11', 'H11'], ['G12', 'H12'], ['G13', 'H13'], ['G14', 'H14'], ['G15', 'H15'], ['G16', 'H16'], ['G27', 'H27'], ['G28', 'H28'], ['G31', 'H31'], ['G32', 'H32'], ['G33', 'H33']]
+        else:
+            balance_cell = [['G10', 'H10'], ['G11', 'H11'], ['G12', 'H12'], ['G13', 'H13'], ['G14', 'H14'], ['G15', 'H15'], ['G16', 'H16'], ['G27', 'H27'], ['G28', 'H28'], ['G33', 'H33']]
+        for index in range(len(state.qr_mpm_flag)):
+            val = state.qr_mpm_flag[index]
+            cell = balance_cell[index]
+
+            ws[cell[0]] = val['flag']
+            ws[cell[1]] = val['reason']
+
+        output = BytesIO()
+        wb.save(output)
+        output.seek(0)
+
+        st.download_button(
+            "Download hasil",
+            data=output,
+            file_name="hasil.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            width='stretch',
+            type='primary'
+        )
     if st.button('Refresh', width='stretch'):
         st.rerun()
 
