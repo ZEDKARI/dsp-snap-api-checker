@@ -598,6 +598,8 @@ def api():
     excel_file = st.file_uploader("Upload an Excel file", type=["xlsx"])
     if st.button('Check', width='stretch'):
         state.check = True
+    if st.button('Refresh', width='stretch'):
+        st.rerun()
 
     if state.check and excel_file:
         state.qr_mpm_flag = []
