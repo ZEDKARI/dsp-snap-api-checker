@@ -251,6 +251,10 @@ def is_valid_timestamp(value: str) -> bool:
     except ValueError:
         return 'FORMAT INVALID!'
 
+def is_valid_validityperiod(value: str) -> bool:
+    pattern = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+07:00$"
+    return bool(re.match(pattern, value))
+
 def is_valid_authorize(value: str) -> bool:
     BEARER_PATTERN = re.compile(r"Bearer [A-Za-z0-9\-._~+/]+=*")
 
@@ -456,7 +460,20 @@ def mpm_check_summary(df, case, scripts):
                         'Value' : '--',
                         'Check' : '✅'
                     })
-                elif body in ['merchantId:', 'terminalId:', 'mpan:', 'isWebview:', 'billingId:', 'validityPeriod:', 'callbackUrl:']:
+                elif body == 'validityPeriod:':
+                    if is_valid_validityperiod(token):
+                        tb_body_req.append({
+                            'Body' : (indent*'\t\t\t\t\t\t') + body + ' (Optional)',
+                            'Value' : token,
+                            'Check' : '✅'
+                        })
+                    else:
+                        tb_body_req.append({
+                            'Body' : (indent*'\t\t\t\t\t\t') + body + ' (Optional)',
+                            'Value' : token,
+                            'Check' : '❌ Invalid Value!'
+                        })
+                elif body in ['merchantId:', 'terminalId:', 'mpan:', 'isWebview:', 'billingId:', 'callbackUrl:']:
                     tb_body_req.append({
                         'Body' : (indent*'\t\t\t\t\t\t') + body + ' (Optional)',
                         'Value' : token,
@@ -558,7 +575,7 @@ def refund_btn():
     else:
         state.is_refund = True
         state.is_refund_btn = 'primary'
-def api():
+def new_api():
     if 'check' not in state:
         state.check = False
     if 'qr_mpm_flag' not in state:
